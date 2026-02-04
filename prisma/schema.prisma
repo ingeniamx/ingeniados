@@ -1,0 +1,86 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum ProductType {
+  COURSE
+  APP
+}
+
+enum PurchaseStatus {
+  ACTIVE
+  REVOKED
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  passwordHash  String
+  fullName      String
+  role          Role      @default(USER)
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  purchases     Purchase[]
+  assignedPurchases Purchase[] @relation("AdminAssignee")
+}
+
+model Product {
+  id              String      @id @default(uuid())
+  title           String
+  slug            String      @unique
+  description     String      @db.Text
+  shortDescription String?
+  type            ProductType
+  price           Decimal     @default(0.0)
+  thumbnailUrl    String?
+  assetUrl        String?     // Secure URL for internal use
+  isPublished     Boolean     @default(false)
+  
+  categoryId      String
+  category        Category    @relation(fields: [categoryId], references: [id])
+  
+  purchases       Purchase[]
+  
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+model Category {
+  id    String    @id @default(uuid())
+  name  String    @unique
+  slug  String    @unique
+  
+  products Product[]
+}
+
+model Purchase {
+  id          String         @id @default(uuid())
+  userId      String
+  user        User           @relation(fields: [userId], references: [id])
+  
+  productId   String
+  product     Product        @relation(fields: [productId], references: [id])
+  
+  assignedBy  String?
+  admin       User?          @relation("AdminAssignee", fields: [assignedBy], references: [id])
+  
+  status      PurchaseStatus @default(ACTIVE)
+  assignedAt  DateTime       @default(now())
+
+  @@unique([userId, productId])
+}
